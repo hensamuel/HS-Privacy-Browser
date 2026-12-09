@@ -6,7 +6,7 @@ Protótipo de navegador Android com GeckoView, sessão privada e preferências d
 
 ## Compilar
 
-JDK 17, Gradle 9.3.1 e Android SDK 37. Abra a pasta no Android Studio ou execute `gradle :app:assembleDebug` na raiz. Não há Gradle Wrapper binário incluído; gere com `gradle wrapper --gradle-version 9.3.1` usando um Gradle compatível, ou use o Android Studio com distribuição Gradle 9.3.1. O fluxo `.github/workflows/android.yml` compila e publica o APK como artefato no GitHub Actions após subir o código a um repositório. O APK de desenvolvimento é assinado com chave debug. Não publique esta build como versão estável.
+JDK 17, Gradle 9.3.1 e Android SDK 36. Abra a pasta no Android Studio ou execute `gradle :app:assembleDebug` na raiz. Não há Gradle Wrapper binário incluído; gere com `gradle wrapper --gradle-version 9.3.1` usando um Gradle compatível, ou use o Android Studio com distribuição Gradle 9.3.1. O fluxo `.github/workflows/android.yml` compila e publica o APK como artefato no GitHub Actions após subir o código a um repositório. O APK de desenvolvimento é assinado com chave debug. Não publique esta build como versão estável.
 
 ```sh
 gradle :app:assembleDebug
@@ -17,7 +17,7 @@ ARM64 (celulares como Galaxy A15) e x86_64 (emulador). Android 8 ou superior, su
 
 ## Perfil inicial
 
-- GeckoView estável fixado em 161.0.20261130185826; atualizar e retestar antes de distribuir.
+- GeckoView série 150 (seleção temporária da versão disponível para teste de compatibilidade); atualizar e retestar antes de distribuir.
 - Preferências privadas, copiadas de `assets/privacy.yaml` antes da criação do runtime. A configuração força RFP global e privado, solicita letterboxing, desativa WebRTC, WebGL, WebGPU, APIs de bateria/rede/sensores e geolocalização. A aplicação efetiva de cada preferência depende da versão do motor.
 - Cookies de terceiros bloqueados e sessão privada; cookies de primeira parte permitidos durante a sessão.
 - Bloqueio de rastreadores estrito, GPC, remoção de parâmetros de rastreamento reconhecidos e restrição de Referer entre origens.
