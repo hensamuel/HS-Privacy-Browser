@@ -6,7 +6,7 @@ Protótipo de navegador Android com GeckoView, sessão privada e preferências d
 
 ## Compilar
 
-JDK 17, Gradle 8.13 e Android SDK 36. Abra a pasta no Android Studio ou execute `gradle :app:assembleDebug` na raiz. Não há Gradle Wrapper binário incluído; gere com `gradle wrapper --gradle-version 8.13` usando um Gradle compatível, ou use o Android Studio com distribuição Gradle 8.13. O fluxo `.github/workflows/android.yml` compila e publica o APK como artefato no GitHub Actions após subir o código a um repositório. O APK de desenvolvimento é assinado com chave debug. Não publique esta build como versão estável.
+JDK 17, Gradle 9.3.1 e Android SDK 37. Abra a pasta no Android Studio ou execute `gradle :app:assembleDebug` na raiz. Não há Gradle Wrapper binário incluído; gere com `gradle wrapper --gradle-version 9.3.1` usando um Gradle compatível, ou use o Android Studio com distribuição Gradle 9.3.1. O fluxo `.github/workflows/android.yml` compila e publica o APK como artefato no GitHub Actions após subir o código a um repositório. O APK de desenvolvimento é assinado com chave debug. Não publique esta build como versão estável.
 
 ```sh
 gradle :app:assembleDebug
