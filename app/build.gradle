@@ -1,7 +1,7 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'br.com.hsartist.privacybrowser'
-    compileSdk 37
+    compileSdk 36
     defaultConfig {
         applicationId 'br.com.hsartist.privacybrowser'
         minSdk 26
@@ -15,4 +15,4 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
-dependencies { implementation 'org.mozilla.geckoview:geckoview:161.0.20261130185826' }
+dependencies { implementation 'org.mozilla.geckoview:geckoview:150.+' }
