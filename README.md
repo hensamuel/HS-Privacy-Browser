@@ -1,6 +1,6 @@
 # HS Privacy Browser (HPB)
 
-**0.3.0-dev · by HS_Artist**
+**0.4.0-dev · by HS_Artist**
 
 Protótipo Android em português, baseado em GeckoView. A versão reúne privacidade nativa e opções de rede. Não é Tor Browser e não deve ser utilizado como navegador principal antes da atualização de segurança e dos testes de vazamento.
 
@@ -26,7 +26,7 @@ Não há Tor embutido, extensão de proxy, autenticação SOCKS, integração EC
 
 Referências: https://source.firefox.dev/docs/mobile/android/geckoview/consumer/automation.html ; https://source.firefox.dev/docs/networking/dns/dns-over-https-trr.html ; https://source.firefox.dev/docs/toolkit/components/antitracking/anti-tracking/etp-matrix/index.html ; https://firefox-admin-docs.mozilla.org/reference/policies/proxy/
 
-## Mudanças 0.3.0-dev
+## Mudanças 0.4.0-dev
 - LNA nativo configurado para bloquear acesso web à rede local e loopback; verificação de tráfego necessária, inclusive para DNS rebinding. Não bloqueamos a navegação por nomes específicos do Kuber.
 - RFP com randomização nativa de Canvas e recusa de extração sem interação, temporizadores mais grosseiros (33 ms em Avançado, 100 ms em Máximo), Wake Lock e MIDI desativados. Compatibilidade e aplicação real das prefs ainda precisam ser testadas no Gecko 150.
 - Laboratório local com comparação de duas medições, Canvas/emoji, áudio offline, matemática, DOM, Worker, GPU e amostragem de temporizador. A origem data: é opaca; não mede persistência em HTTPS, IP, DNS ou proteção real da rede local.
@@ -34,3 +34,11 @@ Referências: https://source.firefox.dev/docs/mobile/android/geckoview/consumer/
 - Testes estáticos de configuração e sintaxe JavaScript no CI. Para investigar SDK 37: `gradle -PhpbCompileSdk=37 -PgeckoVersion=VERSAO_PUBLICADA :app:assembleDebug` com SDK instalado. Não foi atualizada a dependência padrão nesta versão.
 
 Referência de pesquisa (implementação independente): [Kuber Mehta / cookie](https://github.com/Kuberwastaken/cookie), especialmente src/persist.ts, src/probes/render.ts, src/probes/localnet.ts, src/probes/interactive.ts e src/infer/rarity.ts. Nenhuma tentativa de falsear a pontuação. Ver TESTES.md.
+
+## 0.4.0-dev
+- Seletor de perfil no cabeçalho; JS liga/desliga por sessão, não por origem. Trocar perfil descarta a sessão.
+- Extensão interna WebRequest, autorizada em navegação privada antes de abrir uma sessão. Lista inicial de 27 domínios de publicidade/analytics; sem download de listas, telemetria ou filtro cosmético. Bloqueia endereços locais literais e nomes locais; não garante proteção contra DNS rebinding nem todos os protocolos. LNA nativo permanece ativo. Sem exceções LAN nesta versão. Contador ETP mede eventos do Gecko, não os cancelamentos da extensão.
+- Indicador VPN consultado no Android, não auditoria de rota ou kill switch. Configure VPN sempre ativa + bloquear conexões sem VPN para proteção do sistema.
+- Diagnóstico diferencia OfflineAudioContext ausente de renderização bem-sucedida; nos dois relatórios Máximo da 0.3 o hash de áudio estava ausente (correção da análise anterior).
+- CI separado: Gecko 150/SDK36 como compatibilidade experimental e Gecko 162.0.20261204170453/SDK37 como candidato prioritário. Sem fallback silencioso e sem alteração de targetSdk. Motor 150 obsoleto: não usar para dados sensíveis.
+- Referências: https://developer.android.com/about/versions/17/setup-sdk ; https://support.mozilla.org/en-US/kb/control-personal-device-local-network-permissions-firefox ; https://searchfox.org/firefox-main/source/mobile/android/geckoview/src/main/java/org/mozilla/geckoview/WebExtensionController.java

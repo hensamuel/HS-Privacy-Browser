@@ -11,6 +11,8 @@ import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Bundle;
 import android.content.Context;
@@ -29,7 +31,9 @@ public class MainActivity extends Activity {
     private static final int BG=0xff15141c, SURFACE=0xff262333, ACCENT=0xffb5a2ff;
     private static GeckoRuntime runtime;
     private static PrivacyConfig activeConfig;
-    private boolean clearing;
+    private boolean clearing, blockerReady, javascript=true;
+    private int blockedEvents;
+    private Button profileButton, jsButton;
     private String diagnosticUri;
     private GeckoSession session;
     private GeckoView browser;
@@ -68,7 +72,7 @@ public class MainActivity extends Activity {
             }
             // Limpeza antes de abrir qualquer sessão, inclusive após morte do processo.
             // Em caso de falha, não navegar com o estado antigo.
-            resetSession(this::newSession);
+            resetSession(this::prepareBlocker);
         } catch (Exception e) {
             state.setText("Falha ao iniciar o motor");
             new AlertDialog.Builder(this).setTitle("Erro de inicialização").setMessage(e.toString()).setPositiveButton("Fechar",(d,w)->finish()).show();
@@ -94,8 +98,9 @@ public class MainActivity extends Activity {
             });
         } else root.setFitsSystemWindows(true);
         LinearLayout header=new LinearLayout(this); header.setGravity(Gravity.CENTER_VERTICAL); header.setPadding(dp(12),dp(4),dp(8),0);
-        TextView title=text("HPB  ·  Privado",16,ACCENT); header.addView(title,new LinearLayout.LayoutParams(0,dp(42),1));
-        title.setGravity(Gravity.CENTER_VERTICAL);
+        profileButton=button("HPB", "Alterar perfil de privacidade",this::quickProfile);
+        header.addView(profileButton,new LinearLayout.LayoutParams(0,dp(44),1));
+        jsButton=button("JS", "Alternar JavaScript da sessão",this::toggleJavascript); header.addView(jsButton);
         header.addView(button("Teste", "Abrir teste de fingerprinting",()->navigate(TEST)));
         header.addView(button("⋮", "Opções",this::menu)); root.addView(header);
         LinearLayout toolbar=new LinearLayout(this); toolbar.setGravity(Gravity.CENTER_VERTICAL); toolbar.setPadding(dp(5),0,dp(5),0);
@@ -111,12 +116,59 @@ public class MainActivity extends Activity {
         state=text("Sessão privada • IP não ocultado",11,0xffc6c2d0); state.setPadding(dp(12),dp(6),dp(12),dp(6)); root.addView(state);
         root.setFocusableInTouchMode(true); setContentView(root); root.requestFocus();
     }
+    private String protectionStatus(){
+        ConnectivityManager cm=(ConnectivityManager)getSystemService(Context.CONNECTIVITY_SERVICE);
+        NetworkCapabilities caps=cm==null?null:cm.getNetworkCapabilities(cm.getActiveNetwork());
+        boolean vpn=caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+        return activeConfig.status()+" • "+(vpn?"VPN detectada (não auditada)":"VPN não detectada")+" • JS "+(javascript?"on":"off")+" • ETP: "+blockedEvents;
+    }
+    private void prepareBlocker(){
+        if(runtime==null||clearing||isFinishing()||isDestroyed())return;
+        clearing=true;blockerReady=false;state.setText("Preparando filtros locais…");
+        WebExtensionController controller=runtime.getWebExtensionController();
+        controller.ensureBuiltIn("resource://android/assets/blocker/","blocker@hpb.hsartist")
+            .then(ext->controller.setAllowedInPrivateBrowsing(ext,true))
+            .then(ext->{runOnUiThread(()->{
+                clearing=false;
+                if(isFinishing()||isDestroyed())return;
+                blockerReady=true;newSession();
+            });return null;},error->{runOnUiThread(()->{
+                clearing=false;blockerReady=false;state.setText("Falha ao preparar filtros. Navegação não iniciada.");
+            });return null;});
+    }
+    private void quickProfile(){
+        if(activeConfig==null||clearing)return;
+        PrivacyConfig c=activeConfig;
+        new AlertDialog.Builder(this).setTitle("Perfil de privacidade")
+            .setSingleChoiceItems(PrivacyConfig.PROFILES,c.profile,(d,i)->{
+                d.dismiss();if(i==c.profile)return;
+                new AlertDialog.Builder(this).setTitle("Trocar para "+PrivacyConfig.PROFILES[i]+"?")
+                    .setMessage("A sessão e os dados serão descartados. Abra o HPB novamente após fechar.")
+                    .setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",(x,y)->
+                        applyConfig(new PrivacyConfig(i,c.route,c.dns,c.host,c.port))).show();
+            }).setNegativeButton("Cancelar",null).show();
+    }
+    private void applyConfig(PrivacyConfig next){
+        if(!next.save(this)){state.setText("Falha ao salvar configuração");return;}
+        resetSession(()->{finishAndRemoveTask();android.os.Process.killProcess(android.os.Process.myPid());});
+    }
+    private void toggleJavascript(){
+        if(session==null||clearing)return;
+        new AlertDialog.Builder(this).setTitle(javascript?"Desativar JavaScript?":"Ativar JavaScript?")
+            .setMessage("A mudança vale para toda a sessão e recarrega a página. Não é uma exceção por site. Alguns sites podem deixar de funcionar.")
+            .setNegativeButton("Cancelar",null).setPositiveButton("Aplicar",(d,w)->{
+                if(session==null)return;
+                javascript=!javascript;session.getSettings().setAllowJavascript(javascript);
+                jsButton.setText(javascript?"JS on":"JS off");state.setText(protectionStatus());session.reload();
+            }).show();
+    }
     private void newSession(){
-        if(runtime==null||clearing)return;
+        if(runtime==null||clearing||!blockerReady)return;
         closeSession();
         canBack=false; canForward=false; back.setEnabled(false); forward.setEnabled(false);
-        current="about:blank"; address.setText(""); progress.setProgress(0); state.setText(activeConfig.status());
-        session=new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(true).useTrackingProtection(true).build());
+        current="about:blank"; address.setText(""); progress.setProgress(0); blockedEvents=0;
+        profileButton.setText(PrivacyConfig.PROFILES[activeConfig.profile]);jsButton.setText(javascript?"JS on":"JS off");state.setText(protectionStatus());
+        session=new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(true).useTrackingProtection(true).allowJavascript(javascript).build());
         session.setNavigationDelegate(new GeckoSession.NavigationDelegate(){
             @Override public void onLocationChange(GeckoSession s,String url,List<GeckoSession.PermissionDelegate.ContentPermission> perms,Boolean gesture){
                 if(s!=session)return; current=url==null?"about:blank":url;
@@ -130,10 +182,13 @@ public class MainActivity extends Activity {
                 return GeckoResult.fromValue(AllowOrDeny.DENY);
             }
         });
+        session.setContentBlockingDelegate(new ContentBlocking.Delegate(){
+            @Override public void onContentBlocked(GeckoSession s,ContentBlocking.BlockEvent event){if(s==session){blockedEvents++;state.setText(protectionStatus());}}
+        });
         session.setProgressDelegate(new GeckoSession.ProgressDelegate(){
-            @Override public void onPageStart(GeckoSession s,String url){if(s==session){progress.setProgress(5);state.setText("Carregando • sessão privada");}}
+            @Override public void onPageStart(GeckoSession s,String url){if(s==session){blockedEvents=0;progress.setProgress(5);state.setText("Carregando • "+protectionStatus());}}
             @Override public void onProgressChange(GeckoSession s,int p){if(s==session)progress.setProgress(p);}
-            @Override public void onPageStop(GeckoSession s,boolean success){if(s==session){progress.setProgress(0);state.setText(success?activeConfig.status():"Falha ao carregar • "+activeConfig.status());}}
+            @Override public void onPageStop(GeckoSession s,boolean success){if(s==session){progress.setProgress(0);state.setText(success?protectionStatus():"Falha ao carregar • "+protectionStatus());}}
         });
         session.setPermissionDelegate(new GeckoSession.PermissionDelegate(){
             @Override public GeckoResult<Integer> onContentPermissionRequest(GeckoSession s,ContentPermission permission){
@@ -169,6 +224,7 @@ public class MainActivity extends Activity {
     }
     private void diagnostic(){
         if(session==null)return;
+        if(!javascript){Toast.makeText(this,"Ative JS para executar o laboratório",Toast.LENGTH_LONG).show();return;}
         try(InputStream in=getAssets().open("diagnostic.html");ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
             diagnosticUri="data:text/html;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
@@ -191,9 +247,7 @@ public class MainActivity extends Activity {
                 int r=route.getSelectedItemPosition();
                 int p=r==1?Integer.parseInt(port.getText().toString()):c.port;
                 PrivacyConfig next=new PrivacyConfig(profile.getSelectedItemPosition(),r,dns.getSelectedItemPosition(),host.getText().toString().trim(),p);
-                if(!next.save(this))throw new IllegalStateException("Falha ao salvar");
-                dialog.dismiss();
-                resetSession(()->{finishAndRemoveTask();android.os.Process.killProcess(android.os.Process.myPid());});
+                dialog.dismiss();applyConfig(next);
             }catch(RuntimeException e){warning.setText("Configuração inválida: "+e.getMessage());}
         }));
         dialog.show();
@@ -215,8 +269,8 @@ public class MainActivity extends Activity {
                 case 5:navigate("https://browserleaks.com/webrtc");break;
                 case 6:navigate("https://ipleak.net/");break;
                 case 7:try{startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));}catch(Exception e){state.setText("Abra VPN nas configurações do Android");}break;
-                case 8:new AlertDialog.Builder(this).setTitle("Limpar dados de navegação?").setMessage("Fecha a sessão, descarta window.name e histórico da aba e solicita limpeza completa ao GeckoView. Não altera seu IP nem garante um fingerprint diferente.").setNegativeButton("Cancelar",null).setPositiveButton("Limpar",(x,y)->resetSession(this::newSession)).show();break;
-                case 9:new AlertDialog.Builder(this).setTitle("HS Privacy Browser 0.3.0-dev").setMessage("by HS_Artist\n\n"+(activeConfig==null?"Motor indisponível":activeConfig.status())+"\n\nPerfis experimentais. Rede local e limpeza precisam de validação no aparelho. Proxy e DoH ainda precisam de testes de vazamento. Sem Tor embutido. Não use como navegador principal até validar o motor e as proteções.").setPositiveButton("OK",null).show();break;
+                case 8:new AlertDialog.Builder(this).setTitle("Limpar dados de navegação?").setMessage("Fecha a sessão, descarta window.name e histórico da aba e solicita limpeza completa ao GeckoView. Não altera seu IP nem garante um fingerprint diferente.").setNegativeButton("Cancelar",null).setPositiveButton("Limpar",(x,y)->resetSession(this::prepareBlocker)).show();break;
+                case 9:new AlertDialog.Builder(this).setTitle("HS Privacy Browser 0.4.0-dev").setMessage("by HS_Artist\n\n"+(activeConfig==null?"Motor indisponível":activeConfig.status())+"\n\nPerfis experimentais. Rede local e limpeza precisam de validação no aparelho. Proxy e DoH ainda precisam de testes de vazamento. Sem Tor embutido. Não use como navegador principal até validar o motor e as proteções.").setPositiveButton("OK",null).show();break;
             }
         }).show();
     }

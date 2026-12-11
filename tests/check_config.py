@@ -15,7 +15,7 @@ config = (java / 'PrivacyConfig.java').read_text()
 dynamic = set(re.findall(r'pref\(b,"([^"]+)"', config))
 assert not dynamic.intersection(keys), 'Preferências estáticas e dinâmicas sobrepostas'
 main = (java / 'MainActivity.java').read_text()
-assert 'resetSession(this::newSession)' in main and 'StorageController.ClearFlags.ALL' in main
+assert 'resetSession(this::prepareBlocker)' in main and 'StorageController.ClearFlags.ALL' in main
 assert 'usePrivateMode(true)' in main and 'CookieBehavior.ACCEPT_NONE' in main
 html = (assets / 'diagnostic.html').read_text()
 assert "connect-src 'none'" in html and "default-src 'none'" in html
@@ -24,5 +24,8 @@ with tempfile.TemporaryDirectory() as d:
     script = Path(d) / 'diagnostic.js'
     script.write_text(re.search(r'<script>(.*?)</script>', html, re.S).group(1))
     subprocess.run(['node', '--check', str(script)], check=True)
-assert "versionName '0.3.0-dev'" in (root / 'app/build.gradle').read_text()
+assert "versionName '0.4.0-dev'" in (root / 'app/build.gradle').read_text()
 print('Configuração e sintaxe do diagnóstico: OK; eficácia requer testes reais.')
+
+subprocess.run(['node', '--check', str(assets / 'blocker/background.js')], check=True)
+subprocess.run(['node', str(root / 'tests/blocker.test.cjs')], check=True)

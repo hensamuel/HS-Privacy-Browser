@@ -1,0 +1,10 @@
+"use strict";
+const assert=require("node:assert/strict");
+const {classify}=require("../app/src/main/assets/blocker/rules.js");
+const blocked=["http://127.0.0.1:8080/","http://127.1/","http://2130706433/","http://0x7f000001/","https://192.168.1.1/","https://10.0.0.1/","http://172.31.0.1/","http://169.254.169.254/","http://100.64.0.1/","http://[::1]/","http://[::ffff:127.0.0.1]/","http://[fc00::1]/","http://[fe80::1]/","ws://localhost:8080/","https://device.local/","https://printer.home.arpa/","https://localhost./"];
+for(const url of blocked)assert.equal(classify(url,"xmlhttprequest"),"local",url);
+for(const url of ["https://example.org/","https://doubleclick.net.example.org/","https://notdoubleclick.net/","https://172.32.0.1/","https://[2606:4700::1111]/","data:text/plain,ok"])assert.equal(classify(url,"script"),null,url);
+assert.equal(classify("https://ads.doubleclick.net/a","script"),"tracker");
+assert.equal(classify("https://doubleclick.net/","main_frame"),null);
+assert.equal(classify("http://localhost/","main_frame"),"local");
+console.log("Filtros: "+(blocked.length+9)+" casos OK");

@@ -53,6 +53,7 @@ final class PrivacyConfig {
         pref(b,"dom.webgpu.enabled",false);
         pref(b,"network.http.referer.XOriginPolicy",profile==2?2:0);
         pref(b,"privacy.reduceTimerPrecision",true);
+        // No perfil equilibrado, a mesma preferência também limita o relógio sem RFP.
         // RFP já reduz a resolução a pelo menos ~16,67 ms. Máximo aumenta a janela.
         pref(b,"privacy.resistFingerprinting.reduceTimerPrecision.microseconds",profile==2?100000:profile==1?33333:1000);
         pref(b,"dom.webaudio.enabled",profile!=2);
