@@ -1,44 +1,25 @@
 # HS Privacy Browser (HPB)
 
-**0.1.0-dev · by HS_Artist**
+**0.2.0-dev · by HS_Artist**
 
-Protótipo de navegador Android com GeckoView, sessão privada e preferências de redução de fingerprinting no motor. Não contém regras especiais para kuber.studio nem altera o resultado apresentado pelo site. JavaScript continua habilitado.
+Protótipo Android em português, baseado em GeckoView. A versão reúne privacidade nativa e opções de rede. Não é Tor Browser e não deve ser utilizado como navegador principal antes da atualização de segurança e dos testes de vazamento.
 
 ## Compilar
+JDK 17, Gradle 9.3.1, SDK 36. `gradle :app:assembleDebug`. A versão do motor é fixa; use `-PgeckoVersion=...` para testar outra versão. O Actions gera artefatos separados para GeckoView 150 (base experimental) e 155 (candidato). O SDK 37 não estava disponível na tentativa anterior com 161. O candidato 155 ainda não equivale à versão atual do Firefox.
 
-JDK 17, Gradle 9.3.1 e Android SDK 36. Abra a pasta no Android Studio ou execute `gradle :app:assembleDebug` na raiz. Não há Gradle Wrapper binário incluído; gere com `gradle wrapper --gradle-version 9.3.1` usando um Gradle compatível, ou use o Android Studio com distribuição Gradle 9.3.1. O fluxo `.github/workflows/android.yml` compila e publica o APK como artefato no GitHub Actions após subir o código a um repositório. O APK de desenvolvimento é assinado com chave debug. Não publique esta build como versão estável.
+## Perfis
+- Equilibrado: FPP, isolamento de terceiros, JavaScript e WebGL disponíveis.
+- Avançado (padrão): RFP, letterboxing, bloqueio de cookies de terceiros e WebGL.
+- Máximo: RFP e restrição de referer entre origens. Não ativa Tor automaticamente.
+- Todos: sessão privada, HTTPS, GPC, bloqueio de rastreadores estrito, restrição de permissões, tentativa de proteção contra bounce tracking e desativação de prefetch.
+- Preferências internas precisam ser confirmadas na versão do motor; não há alterações específicas para um site de teste.
 
-```sh
-gradle :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
+## Rede
+No menu, configure conexão direta/VPN Android, SOCKS5 manual sem autenticação (IPv4/domínio), ou Orbot local em 127.0.0.1:9050. Orbot é externo e deve estar ativo com o proxy SOCKS nessa porta. Alternativamente, use VPN do Orbot ou outra VPN Android e selecione conexão direta/VPN Android. DNS do sistema é o padrão; DoH estrito Cloudflare ou Quad9 é opcional na conexão direta. Quando SOCKS estiver selecionado, desabilitamos DoH e solicitamos resolução remota pelo SOCKS. Preferências de fallback direto e HTTP/3 são desativadas no proxy. Essas configurações não demonstram ausência de vazamentos, nem protegem o tráfego de outros aplicativos. O IP público permanece visível sem VPN/proxy. DoH não oculta IP. Para proteção de rede pelo sistema, configure VPN sempre ativa e bloquear conexões sem VPN quando suportado; o HPB não implementa um kill switch próprio.
 
-ARM64 (celulares como Galaxy A15) e x86_64 (emulador). Android 8 ou superior, sujeito aos requisitos do GeckoView. O aplicativo não precisa de root, VPN, acesso à localização, microfone ou câmera. A compilação requer acesso a Google Maven e Mozilla Maven.
+Salvar configuração encerra a sessão, solicita limpeza ao motor e fecha o aplicativo; abra novamente para aplicar as preferências de inicialização. O menu também permite limpar os dados sem alterar a configuração. Não há garantia de eliminação forense. Diagnóstico local não solicita conexão externa e exibe leituras do motor; não prova anonimato nem mede diretamente todo o tráfego interno. Testes externos são opcionais e podem registrar IP/fingerprint.
 
-## Perfil inicial
+## Segurança e limitações
+Não há Tor embutido, extensão de proxy, autenticação SOCKS, integração ECH verificada ou auditoria de tráfego. O APK debug de diferentes execuções pode usar chaves diferentes; caso Android recuse a atualização, desinstale a versão anterior (apaga seus dados) e instale a nova. Consulte TESTES.md antes de confiar nas proteções.
 
-- GeckoView série 150 (seleção temporária da versão disponível para teste de compatibilidade); atualizar e retestar antes de distribuir.
-- Preferências privadas, copiadas de `assets/privacy.yaml` antes da criação do runtime. A configuração força RFP global e privado, solicita letterboxing, desativa WebRTC, WebGL, WebGPU, APIs de bateria/rede/sensores e geolocalização. A aplicação efetiva de cada preferência depende da versão do motor.
-- Cookies de terceiros bloqueados e sessão privada; cookies de primeira parte permitidos durante a sessão.
-- Bloqueio de rastreadores estrito, GPC, remoção de parâmetros de rastreamento reconhecidos e restrição de Referer entre origens.
-- Navegação HTTPS, sem ignorar erros de certificado. Nenhuma permissão de câmera/microfone/localização no manifesto. Popups e protocolos externos não implementados.
-- UI nativa em português; navegador de uma sessão, sem histórico persistente próprio, abas, download, gerenciamento de senhas ou sincronização.
-
-## Validação no aparelho
-
-1. Abra o aplicativo, toque em **Teste**. Capture a página inteira, inclusive falhas e valores ainda reais. Compare com Firefox ou outro navegador na mesma rede.
-2. Recarregue, depois use menu > Reiniciar sessão privada; repita o teste e compare os valores. Verifique também após reiniciar o app e alternar retrato/paisagem. O reinício de sessão não equivale a mudança de IP nem garante limpeza de todos os dados do motor.
-3. Teste EFF Cover Your Tracks, BrowserLeaks Canvas e WebRTC no menu. Verifique se JavaScript, navegação, busca e páginas comuns funcionam. Não confunda API indisponível com anonimato.
-4. Verifique a leitura do YAML pelo GeckoView no log. Alguns builds podem não emitir todos os detalhes. O log não demonstra por si só a eficácia de cada preferência.
-
-```sh
-adb logcat -d -s GeckoRuntime GeckoDebugConfig GeckoConsole
-```
-
-Consulte `TESTES.md` para a matriz de resultados esperados e ainda não validados.
-
-## Limitações
-
-Não existe garantia de passar 100% em um site de demonstração: ele pode mostrar a IP pública, dados derivados dela, características padronizadas, indícios de RFP ou informações do próprio protocolo. Sem uma rede intermediária (VPN/Tor), o servidor de destino vê o IP de saída. Mesmo com uma VPN, não há garantia de anonimato. Bloquear APIs também pode tornar um navegador incomum e prejudicar sites. O projeto não altera TLS, não implementa proxy e não possui proteção contra todos os canais laterais. Preferências internas podem mudar. O código ainda não foi compilado nem executado em Android neste ambiente.
-
-Referências: https://kuber.studio/cookie/ ; https://support.mozilla.org/en-US/kb/resist-fingerprinting ; https://source.firefox.dev/docs/mobile/android/geckoview/consumer/automation.html ; https://mozilla.github.io/geckoview/
+Referências: https://source.firefox.dev/docs/mobile/android/geckoview/consumer/automation.html ; https://source.firefox.dev/docs/networking/dns/dns-over-https-trr.html ; https://source.firefox.dev/docs/toolkit/components/antitracking/anti-tracking/etp-matrix/index.html ; https://firefox-admin-docs.mozilla.org/reference/policies/proxy/

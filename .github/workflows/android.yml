@@ -5,16 +5,27 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: '150.0.20260511200624'
+            label: gecko150
+          - engine: '155.0.20260903215306'
+            label: gecko155-candidato
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Preparar SDK Android preinstalado
+      - name: Preparar SDK Android
         shell: bash
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -24,17 +35,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
-      - run: gradle --no-daemon :app:assembleDebug
+      - name: Compilar APK
+        run: gradle --no-daemon -PgeckoVersion=${{ matrix.engine }} :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: HS-Privacy-Browser-0.1.0-dev
+          name: HS-Privacy-Browser-0.2.0-dev-${{ matrix.label }}
           path: app/build/outputs/apk/debug/app-debug.apk
-      - name: Analisar qualidade do código
-        run: gradle --no-daemon :app:lintDebug
+      - name: Analisar qualidade
+        run: gradle --no-daemon -PgeckoVersion=${{ matrix.engine }} :app:lintDebug
+      - name: Exibir relatório de erros
+        if: always()
+        run: |
+          find app/build -name 'lint-results-debug.txt' -exec cat {} \;
       - name: Publicar relatório Lint
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lint-report
-          path: app/build/reports/lint-results-debug.*
+          name: lint-report-${{ matrix.label }}
+          path: |
+            app/build/reports/lint-results-debug.*
+            app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
           if-no-files-found: ignore

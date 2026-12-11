@@ -1,25 +1,27 @@
-# Perfil experimental, aplicado no motor antes de criar a primeira sessão.
+# Preferências comuns aos três perfis. Complementadas em PrivacyConfig.
 prefs:
-  privacy.resistFingerprinting: true
-  privacy.resistFingerprinting.pbmode: true
-  privacy.resistFingerprinting.letterboxing: true
   media.peerconnection.enabled: false
-  webgl.disabled: true
-  dom.webgpu.enabled: false
   dom.battery.enabled: false
   dom.netinfo.enabled: false
   device.sensors.enabled: false
   geo.enabled: false
   media.navigator.enabled: false
   dom.gamepad.enabled: false
-  network.http.referer.XOriginPolicy: 2
   network.http.referer.XOriginTrimmingPolicy: 2
   dom.security.https_only_mode: true
   dom.security.https_only_mode_pbm: true
   privacy.globalprivacycontrol.enabled: true
   privacy.globalprivacycontrol.pbmode.enabled: true
-  privacy.donottrackheader.enabled: true
   toolkit.telemetry.enabled: false
   toolkit.telemetry.unified: false
   datareporting.healthreport.uploadEnabled: false
   browser.send_pings: false
+  privacy.partition.network_state: true
+  privacy.partition.always_partition_third_party_non_cookie_storage: true
+  privacy.bounceTrackingProtection.mode: 1
+  network.dns.disablePrefetch: true
+  network.prefetch-next: false
+  network.predictor.enabled: false
+  network.http.speculative-parallel-limit: 0
+  browser.urlbar.speculativeConnect.enabled: false
+  network.proxy.failover_direct: false

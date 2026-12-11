@@ -1,23 +1,19 @@
-# Matriz de validação — 0.1.0-dev
+# Validação — 0.2.0-dev
 
-Nenhuma linha abaixo representa teste executado. São hipóteses que precisam ser conferidas no aparelho. A demonstração Kuber não apresenta necessariamente todos os itens ou uma nota formal de aprovação.
+Estado inicial: nenhum teste de execução desta versão confirmado. A 0.1.0-dev compilou e o usuário relatou CPU, arquitetura, GPU e resolução diferentes dos dados reais. Isso não prova anonimato.
 
-| Superfície | Meta | Estado |
-|---|---|---|
-| Canvas 2D | RFP reduz exposição de pixels reais | Pendente |
-| Web Audio | RFP reduz precisão/estabilidade identificável | Pendente |
-| WebGL/WebGPU | Indisponível pela configuração | Pendente |
-| Fontes | Limitação nativa pelo RFP | Pendente |
-| Fuso horário | Padronização pelo RFP | Pendente |
-| Tela/DPR | Redução da precisão pelo RFP; letterboxing a confirmar no Android | Pendente |
-| CPU, RAM, user agent | Redução de entropia pelo RFP; sem inventar perfis | Pendente |
-| WebRTC | Sem PeerConnection funcional | Pendente |
-| Sensores/bateria/localização | Restringidos por preferências/ausência de permissões | Pendente |
-| Cookies de terceiros | Bloqueados | Pendente |
-| Cookies de primeira parte | Funcionam na sessão privada | Pendente |
-| Referer entre origens | Restringido; confirmar cabeçalhos | Pendente |
-| IP público/ISP/localização por IP | Expostos sem intermediário | Limitação arquitetural |
-| TLS/HTTP fingerprint | Motor Gecko identificável | Limitação arquitetural |
-| JavaScript/funcionalidade | Página continua executando sem adulterar o relatório | Pendente |
+| Caso | Resultado esperado |
+|---|---|
+| Compilar cada motor e analisar Lint | APK e relatório separados, registrar erros |
+| Iniciar app sem rede | Interface e diagnóstico local funcionam |
+| Alterar perfil e reabrir | Configuração persistida e aplicada no novo processo |
+| Repetir diagnóstico e Kuber | Registrar RFP/FPP, Canvas, CPU, GPU, tela, fuso e diferenças entre origens |
+| Login e cookies | Testar primeira parte, bloqueio/partição de terceiros e redirecionamentos |
+| Limpar dados com site aberto | Sessão fecha; cookies e storage não retornam após sucesso |
+| DoH estrito | Testar DNS com e sem servidor disponível; registrar tráfego DNS fora do DoH e exceções |
+| Orbot/SOCKS ativo | IP de saída e DNS conferidos externamente; capturar tráfego no roteador ou ambiente de teste |
+| SOCKS desligado antes e durante navegação | Solicitações devem falhar; confirmar ausência de conexão direta com captura de tráfego |
+| VPN sempre ativa + bloqueio sem VPN | Testar desconexão, reinício e troca Wi-Fi/dados móveis |
+| Android 8–12 e 13+ | Botão/gesto voltar, tela, teclado e troca de orientação |
 
-Critério de progresso: medir dados reais expostos e estabilidade do fingerprint, não apenas contar valores vazios. Se o teste apresentar resultados estáveis para um grupo comum de navegadores, isso pode ser melhor que uma combinação única de valores falsos. Comparar com Tor Browser, Firefox RFP e Firefox padrão.
+Não classificar proxy ou modo Máximo como seguro até testar DNS, HTTP, IPv6, conexões de fundo e troca de rede. Não desabilitar testes para obter aprovação.

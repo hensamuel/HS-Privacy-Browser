@@ -1,6 +1,12 @@
 package br.com.hsartist.privacybrowser;
 
 import android.app.Activity;
+import android.annotation.SuppressLint;
+import android.content.Intent;
+import android.provider.Settings;
+import android.util.Base64;
+import android.window.OnBackInvokedDispatcher;
+import java.nio.charset.StandardCharsets;
 import android.app.AlertDialog;
 import android.graphics.Color;
 import android.graphics.Insets;
@@ -22,6 +28,9 @@ public class MainActivity extends Activity {
     private static final String TEST = "https://kuber.studio/cookie/";
     private static final int BG=0xff15141c, SURFACE=0xff262333, ACCENT=0xffb5a2ff;
     private static GeckoRuntime runtime;
+    private static PrivacyConfig activeConfig;
+    private boolean clearing;
+    private String diagnosticUri;
     private GeckoSession session;
     private GeckoView browser;
     private EditText address;
@@ -34,17 +43,16 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         createUi();
+        if(Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::goBackOrFinish);
         try {
             if (runtime == null) {
-                File config = new File(getFilesDir(), "privacy.yaml");
-                try (InputStream in=getAssets().open("privacy.yaml"); OutputStream out=new FileOutputStream(config)) {
-                    byte[] buf=new byte[8192]; int n;
-                    while ((n=in.read(buf))!=-1) out.write(buf,0,n);
-                }
+                activeConfig=PrivacyConfig.read(this);
+                File config=activeConfig.write(this);
+                int cookies=activeConfig.profile==0 ? ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS : ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY;
                 ContentBlocking.Settings blocking = new ContentBlocking.Settings.Builder()
                     .antiTracking(ContentBlocking.AntiTracking.STRICT)
-                    .cookieBehavior(ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY)
-                    .cookieBehaviorPrivateMode(ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY)
+                    .cookieBehavior(cookies)
+                    .cookieBehaviorPrivateMode(cookies)
                     .strictSocialTrackingProtection(true)
                     .queryParameterStrippingEnabled(true)
                     .queryParameterStrippingPrivateBrowsingEnabled(true)
@@ -100,28 +108,33 @@ public class MainActivity extends Activity {
         root.setFocusableInTouchMode(true); setContentView(root); root.requestFocus();
     }
     private void newSession(){
-        if(runtime==null)return;
-        if(session!=null){browser.releaseSession(); session.close();}
+        if(runtime==null||clearing)return;
+        closeSession();
         canBack=false; canForward=false; back.setEnabled(false); forward.setEnabled(false);
-        current="about:blank"; address.setText(""); progress.setProgress(0);
+        current="about:blank"; address.setText(""); progress.setProgress(0); state.setText(activeConfig.status());
         session=new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(true).useTrackingProtection(true).build());
         session.setNavigationDelegate(new GeckoSession.NavigationDelegate(){
             @Override public void onLocationChange(GeckoSession s,String url,List<GeckoSession.PermissionDelegate.ContentPermission> perms,Boolean gesture){
                 if(s!=session)return; current=url==null?"about:blank":url;
-                if(!address.hasFocus())address.setText(current.equals("about:blank")?"":current);
+                if(!address.hasFocus())address.setText(current.equals("about:blank")?"":current.equals(diagnosticUri)?"Diagnóstico local":current);
             }
             @Override public void onCanGoBack(GeckoSession s,boolean value){if(s==session){canBack=value;back.setEnabled(value);}}
             @Override public void onCanGoForward(GeckoSession s,boolean value){if(s==session){canForward=value;forward.setEnabled(value);}}
             @Override public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s,LoadRequest request){
                 String scheme=Uri.parse(request.uri).getScheme();
-                if("https".equalsIgnoreCase(scheme)||"http".equalsIgnoreCase(scheme)||"about:blank".equals(request.uri))return null;
+                if("https".equalsIgnoreCase(scheme)||"about:blank".equals(request.uri)||request.uri.equals(diagnosticUri))return null;
                 return GeckoResult.fromValue(AllowOrDeny.DENY);
             }
         });
         session.setProgressDelegate(new GeckoSession.ProgressDelegate(){
             @Override public void onPageStart(GeckoSession s,String url){if(s==session){progress.setProgress(5);state.setText("Carregando • sessão privada");}}
             @Override public void onProgressChange(GeckoSession s,int p){if(s==session)progress.setProgress(p);}
-            @Override public void onPageStop(GeckoSession s,boolean success){if(s==session){progress.setProgress(0);state.setText(success?"Sessão privada • IP não ocultado":"Falha ao carregar a página");}}
+            @Override public void onPageStop(GeckoSession s,boolean success){if(s==session){progress.setProgress(0);state.setText(success?activeConfig.status():"Falha ao carregar • "+activeConfig.status());}}
+        });
+        session.setPermissionDelegate(new GeckoSession.PermissionDelegate(){
+            @Override public GeckoResult<Integer> onContentPermission(GeckoSession s,ContentPermission permission){
+                return GeckoResult.fromValue(VALUE_DENY);
+            }
         });
         session.open(runtime); browser.setSession(session); session.loadUri("about:blank");
     }
@@ -140,13 +153,72 @@ public class MainActivity extends Activity {
         ((InputMethodManager)getSystemService(Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(),0);
         session.loadUri(value);
     }
+    private void closeSession(){
+        if(session!=null){browser.releaseSession();session.close();session=null;}
+    }
+    private void resetSession(Runnable after){
+        if(runtime==null||clearing)return;
+        clearing=true;closeSession();address.setText("");state.setText("Limpando dados do motor…");
+        runtime.getStorageController().clearData(StorageController.ClearFlags.ALL).then(
+            value->{runOnUiThread(()->{clearing=false;if(!isFinishing()&&!isDestroyed())after.run();});return null;},
+            error->{runOnUiThread(()->{clearing=false;state.setText("Não foi possível confirmar a limpeza. Feche o app e limpe os dados pelo Android.");});return null;});
+    }
+    private void diagnostic(){
+        if(session==null)return;
+        try(InputStream in=getAssets().open("diagnostic.html");ByteArrayOutputStream out=new ByteArrayOutputStream()){
+            byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+            diagnosticUri="data:text/html;base64,"+Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP);
+            address.clearFocus();session.loadUri(diagnosticUri);
+        }catch(IOException e){state.setText("Falha no diagnóstico local");}
+    }
+    private void configDialog(){
+        PrivacyConfig c=activeConfig;if(c==null||clearing)return;
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(20),dp(10),dp(20),dp(10));
+        Spinner profile=spinner(panel,"Perfil de privacidade",PrivacyConfig.PROFILES,c.profile);
+        Spinner route=spinner(panel,"Conexão",PrivacyConfig.ROUTES,c.route);
+        Spinner dns=spinner(panel,"DNS (somente conexão direta)",PrivacyConfig.DNS,c.dns);
+        EditText host=new EditText(this);host.setSingleLine(true);host.setHint("Host SOCKS5 manual");host.setText(c.host);panel.addView(host);
+        EditText port=new EditText(this);port.setSingleLine(true);port.setInputType(InputType.TYPE_CLASS_NUMBER);port.setHint("Porta SOCKS5");port.setText(String.valueOf(c.port));panel.addView(port);
+        TextView warning=text("SOCKS é experimental. Não garante bloqueio de todo o tráfego. Orbot deve estar ativo e ouvir em 127.0.0.1:9050. Para bloqueio pelo sistema, configure uma VPN sempre ativa com bloqueio sem VPN. DoH não oculta o IP e transfere confiança ao resolvedor. O modo Máximo não ativa Tor sozinho.",13,0xffdddddd);panel.addView(warning);
+        ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Configuração de privacidade").setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Salvar e fechar",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            try{
+                int r=route.getSelectedItemPosition();
+                int p=r==1?Integer.parseInt(port.getText().toString()):c.port;
+                PrivacyConfig next=new PrivacyConfig(profile.getSelectedItemPosition(),r,dns.getSelectedItemPosition(),host.getText().toString().trim(),p);
+                if(!next.save(this))throw new IllegalStateException("Falha ao salvar");
+                dialog.dismiss();
+                resetSession(()->{finishAndRemoveTask();android.os.Process.killProcess(android.os.Process.myPid());});
+            }catch(RuntimeException e){warning.setText("Configuração inválida: "+e.getMessage());}
+        }));
+        dialog.show();
+    }
+    private Spinner spinner(LinearLayout panel,String label,String[] values,int selected){
+        panel.addView(text(label,13,ACCENT));Spinner s=new Spinner(this);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,values);
+        s.setAdapter(adapter);s.setSelection(selected);panel.addView(s);return s;
+    }
     private void menu(){
-        String[] items={"Teste Kuber Studio","EFF Cover Your Tracks","BrowserLeaks • Canvas","BrowserLeaks • WebRTC","Reiniciar sessão privada","Sobre e limitações"};
+        String[] items={"Configurar privacidade e rede","Diagnóstico local","Teste Kuber Studio","EFF Cover Your Tracks","BrowserLeaks • Canvas","BrowserLeaks • WebRTC","Teste de IP e DNS","Configurações VPN do Android","Limpar dados e reiniciar sessão","Sobre e limitações"};
         new AlertDialog.Builder(this).setTitle("Privacidade").setItems(items,(d,i)->{
-            switch(i){case 0:navigate(TEST);break;case 1:navigate("https://coveryourtracks.eff.org/");break;case 2:navigate("https://browserleaks.com/canvas");break;case 3:navigate("https://browserleaks.com/webrtc");break;case 4:newSession();break;
-                case 5:new AlertDialog.Builder(this).setTitle("HS Privacy Browser 0.1.0-dev").setMessage("by HS_Artist\n\nPerfil experimental GeckoView: RFP, bloqueio de WebRTC, WebGL e sensores, cookies de terceiros e rastreadores.\n\nIP público, TLS e metadados de rede não são ocultados. Algumas páginas podem falhar. A eficácia das preferências ainda precisa ser validada no dispositivo. Não é substituto para Tor ou VPN.").setPositiveButton("OK",null).show();break;}
+            switch(i){
+                case 0:configDialog();break;
+                case 1:diagnostic();break;
+                case 2:navigate(TEST);break;
+                case 3:navigate("https://coveryourtracks.eff.org/");break;
+                case 4:navigate("https://browserleaks.com/canvas");break;
+                case 5:navigate("https://browserleaks.com/webrtc");break;
+                case 6:navigate("https://ipleak.net/");break;
+                case 7:try{startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));}catch(Exception e){state.setText("Abra VPN nas configurações do Android");}break;
+                case 8:new AlertDialog.Builder(this).setTitle("Limpar dados de navegação?").setMessage("Fecha a sessão atual e solicita a remoção de cookies, armazenamento e caches ao GeckoView. Não altera seu IP.").setNegativeButton("Cancelar",null).setPositiveButton("Limpar",(x,y)->resetSession(this::newSession)).show();break;
+                case 9:new AlertDialog.Builder(this).setTitle("HS Privacy Browser 0.2.0-dev").setMessage("by HS_Artist\n\n"+(activeConfig==null?"Motor indisponível":activeConfig.status())+"\n\nPerfis e configurações experimentais. Proxy e DoH ainda precisam de testes de vazamento. Sem Tor embutido. Não use como navegador principal até validar o motor e as proteções.").setPositiveButton("OK",null).show();break;
+            }
         }).show();
     }
-    @Override public void onBackPressed(){if(canBack&&session!=null)session.goBack();else super.onBackPressed();}
-    @Override protected void onDestroy(){if(session!=null){browser.releaseSession();session.close();session=null;}super.onDestroy();}
+    private void goBackOrFinish(){if(canBack&&session!=null)session.goBack();else finish();}
+    // Android 13+ usa OnBackInvokedDispatcher; Android 8–12 usa o callback legado.
+    @SuppressLint("GestureBackNavigation")
+    @Override public void onBackPressed(){goBackOrFinish();}
+    @Override protected void onDestroy(){closeSession();super.onDestroy();}
 }
