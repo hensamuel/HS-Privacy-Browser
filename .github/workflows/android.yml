@@ -67,7 +67,7 @@ jobs:
           (set +o pipefail; yes | "$SDKMANAGER" --licenses --channel=3)
           "$SDKMANAGER" --list --channel=3 > sdk-packages.txt
           grep -E 'platforms;android-37|build-tools;37' sdk-packages.txt || true
-          "$SDKMANAGER" --channel=3 'platforms;android-37'
+          "$SDKMANAGER" --channel=3 'platforms;android-37.0'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
