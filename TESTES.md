@@ -4,7 +4,7 @@ Estado inicial: nenhum teste de execução desta versão confirmado. A 0.1.0-dev
 
 | Caso | Resultado esperado |
 |---|---|
-| Compilar cada motor e analisar Lint | APK e relatório separados, registrar erros |
+| Compilar motor 150 e analisar Lint | APK e relatório separados, registrar erros |
 | Iniciar app sem rede | Interface e diagnóstico local funcionam |
 | Alterar perfil e reabrir | Configuração persistida e aplicada no novo processo |
 | Repetir diagnóstico e Kuber | Registrar RFP/FPP, Canvas, CPU, GPU, tela, fuso e diferenças entre origens |

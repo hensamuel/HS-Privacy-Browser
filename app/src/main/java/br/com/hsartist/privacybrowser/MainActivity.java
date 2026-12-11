@@ -132,8 +132,8 @@ public class MainActivity extends Activity {
             @Override public void onPageStop(GeckoSession s,boolean success){if(s==session){progress.setProgress(0);state.setText(success?activeConfig.status():"Falha ao carregar • "+activeConfig.status());}}
         });
         session.setPermissionDelegate(new GeckoSession.PermissionDelegate(){
-            @Override public GeckoResult<Integer> onContentPermission(GeckoSession s,ContentPermission permission){
-                return GeckoResult.fromValue(VALUE_DENY);
+            @Override public GeckoResult<Integer> onContentPermissionRequest(GeckoSession s,ContentPermission permission){
+                return GeckoResult.fromValue(ContentPermission.VALUE_DENY);
             }
         });
         session.open(runtime); browser.setSession(session); session.loadUri("about:blank");

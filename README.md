@@ -5,7 +5,7 @@
 Protótipo Android em português, baseado em GeckoView. A versão reúne privacidade nativa e opções de rede. Não é Tor Browser e não deve ser utilizado como navegador principal antes da atualização de segurança e dos testes de vazamento.
 
 ## Compilar
-JDK 17, Gradle 9.3.1, SDK 36. `gradle :app:assembleDebug`. A versão do motor é fixa; use `-PgeckoVersion=...` para testar outra versão. O Actions gera artefatos separados para GeckoView 150 (base experimental) e 155 (candidato). O SDK 37 não estava disponível na tentativa anterior com 161. O candidato 155 ainda não equivale à versão atual do Firefox.
+JDK 17, Gradle 9.3.1, SDK 36. `gradle :app:assembleDebug`. A versão do motor é fixa; use `-PgeckoVersion=...` para testar outra versão. O Actions usa GeckoView 150 fixado. As tentativas com 155 e 161 exigiram SDK 37, indisponível no ambiente de CI testado. A atualização do motor permanece pendente; não use esta versão experimental para navegação sensível.
 
 ## Perfis
 - Equilibrado: FPP, isolamento de terceiros, JavaScript e WebGL disponíveis.
