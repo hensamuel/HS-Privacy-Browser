@@ -48,7 +48,9 @@ public class MainActivity extends Activity {
             if (runtime == null) {
                 activeConfig=PrivacyConfig.read(this);
                 File config=activeConfig.write(this);
-                int cookies=activeConfig.profile==0 ? ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS : ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY;
+                int cookies=activeConfig.profile==2 ? ContentBlocking.CookieBehavior.ACCEPT_NONE
+                    : activeConfig.profile==0 ? ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY_AND_ISOLATE_OTHERS
+                    : ContentBlocking.CookieBehavior.ACCEPT_FIRST_PARTY;
                 ContentBlocking.Settings blocking = new ContentBlocking.Settings.Builder()
                     .antiTracking(ContentBlocking.AntiTracking.STRICT)
                     .cookieBehavior(cookies)
@@ -64,7 +66,9 @@ public class MainActivity extends Activity {
                     .remoteDebuggingEnabled(false)
                     .build());
             }
-            newSession();
+            // Limpeza antes de abrir qualquer sessão, inclusive após morte do processo.
+            // Em caso de falha, não navegar com o estado antigo.
+            resetSession(this::newSession);
         } catch (Exception e) {
             state.setText("Falha ao iniciar o motor");
             new AlertDialog.Builder(this).setTitle("Erro de inicialização").setMessage(e.toString()).setPositiveButton("Fechar",(d,w)->finish()).show();
@@ -139,7 +143,7 @@ public class MainActivity extends Activity {
         session.open(runtime); browser.setSession(session); session.loadUri("about:blank");
     }
     private void navigate(String input){
-        if(session==null)return;
+        if(session==null||clearing)return;
         String value=input.trim(); if(value.isEmpty())return;
         if(!value.contains("://")){
             if(!value.contains(" ") && value.contains("."))value="https://"+value;
@@ -179,7 +183,7 @@ public class MainActivity extends Activity {
         Spinner dns=spinner(panel,"DNS (somente conexão direta)",PrivacyConfig.DNS,c.dns);
         EditText host=new EditText(this);host.setSingleLine(true);host.setHint("Host SOCKS5 manual");host.setText(c.host);panel.addView(host);
         EditText port=new EditText(this);port.setSingleLine(true);port.setInputType(InputType.TYPE_CLASS_NUMBER);port.setHint("Porta SOCKS5");port.setText(String.valueOf(c.port));panel.addView(port);
-        TextView warning=text("SOCKS é experimental. Não garante bloqueio de todo o tráfego. Orbot deve estar ativo e ouvir em 127.0.0.1:9050. Para bloqueio pelo sistema, configure uma VPN sempre ativa com bloqueio sem VPN. DoH não oculta o IP e transfere confiança ao resolvedor. O modo Máximo não ativa Tor sozinho.",13,0xffdddddd);panel.addView(warning);
+        TextView warning=text("SOCKS é experimental. Não garante bloqueio de todo o tráfego. Orbot deve estar ativo e ouvir em 127.0.0.1:9050. Para bloqueio pelo sistema, configure uma VPN sempre ativa com bloqueio sem VPN. DoH não oculta o IP e transfere confiança ao resolvedor. Máximo bloqueia cookies e armazenamento web, Web Audio e service workers; pode quebrar logins, jogos e sites. Não ativa Tor sozinho.",13,0xffdddddd);panel.addView(warning);
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Configuração de privacidade").setView(scroll).setNegativeButton("Cancelar",null).setPositiveButton("Salvar e fechar",null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
@@ -200,7 +204,7 @@ public class MainActivity extends Activity {
         s.setAdapter(adapter);s.setSelection(selected);panel.addView(s);return s;
     }
     private void menu(){
-        String[] items={"Configurar privacidade e rede","Diagnóstico local","Teste Kuber Studio","EFF Cover Your Tracks","BrowserLeaks • Canvas","BrowserLeaks • WebRTC","Teste de IP e DNS","Configurações VPN do Android","Limpar dados e reiniciar sessão","Sobre e limitações"};
+        String[] items={"Configurar privacidade e rede","Diagnóstico local","Teste Kuber Studio","EFF Cover Your Tracks","BrowserLeaks • Canvas","BrowserLeaks • WebRTC","Teste de IP e DNS","Configurações VPN do Android","Nova identidade local (limpar e reiniciar)","Sobre e limitações"};
         new AlertDialog.Builder(this).setTitle("Privacidade").setItems(items,(d,i)->{
             switch(i){
                 case 0:configDialog();break;
@@ -211,8 +215,8 @@ public class MainActivity extends Activity {
                 case 5:navigate("https://browserleaks.com/webrtc");break;
                 case 6:navigate("https://ipleak.net/");break;
                 case 7:try{startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));}catch(Exception e){state.setText("Abra VPN nas configurações do Android");}break;
-                case 8:new AlertDialog.Builder(this).setTitle("Limpar dados de navegação?").setMessage("Fecha a sessão atual e solicita a remoção de cookies, armazenamento e caches ao GeckoView. Não altera seu IP.").setNegativeButton("Cancelar",null).setPositiveButton("Limpar",(x,y)->resetSession(this::newSession)).show();break;
-                case 9:new AlertDialog.Builder(this).setTitle("HS Privacy Browser 0.2.0-dev").setMessage("by HS_Artist\n\n"+(activeConfig==null?"Motor indisponível":activeConfig.status())+"\n\nPerfis e configurações experimentais. Proxy e DoH ainda precisam de testes de vazamento. Sem Tor embutido. Não use como navegador principal até validar o motor e as proteções.").setPositiveButton("OK",null).show();break;
+                case 8:new AlertDialog.Builder(this).setTitle("Limpar dados de navegação?").setMessage("Fecha a sessão, descarta window.name e histórico da aba e solicita limpeza completa ao GeckoView. Não altera seu IP nem garante um fingerprint diferente.").setNegativeButton("Cancelar",null).setPositiveButton("Limpar",(x,y)->resetSession(this::newSession)).show();break;
+                case 9:new AlertDialog.Builder(this).setTitle("HS Privacy Browser 0.3.0-dev").setMessage("by HS_Artist\n\n"+(activeConfig==null?"Motor indisponível":activeConfig.status())+"\n\nPerfis experimentais. Rede local e limpeza precisam de validação no aparelho. Proxy e DoH ainda precisam de testes de vazamento. Sem Tor embutido. Não use como navegador principal até validar o motor e as proteções.").setPositiveButton("OK",null).show();break;
             }
         }).show();
     }

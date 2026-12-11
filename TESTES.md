@@ -1,19 +1,24 @@
-# Validação — 0.2.0-dev
+# Validação — 0.3.0-dev
 
-Estado inicial: nenhum teste de execução desta versão confirmado. A 0.1.0-dev compilou e o usuário relatou CPU, arquitetura, GPU e resolução diferentes dos dados reais. Isso não prova anonimato.
+## Evidência de partida (0.2.0-dev)
+Mesmo aparelho e rede: HPB 134 sinais / 26,6 bits, Firefox 143 / 26,8, Samsung Internet 160 / 27,0. HPB ocultou GPU, modelo, Android real, IP local e WebRTC; IP de conexão visível em todos. Primeira visita HPB não prova ausência de persistência. A raridade usa probabilidades aproximadas e independência simplificada no código de Kuber; não é medição populacional.
 
-| Caso | Resultado esperado |
+## Matriz de execução
+| Caso | Verificação |
 |---|---|
-| Compilar motor 150 e analisar Lint | APK e relatório separados, registrar erros |
-| Iniciar app sem rede | Interface e diagnóstico local funcionam |
-| Alterar perfil e reabrir | Configuração persistida e aplicada no novo processo |
-| Repetir diagnóstico e Kuber | Registrar RFP/FPP, Canvas, CPU, GPU, tela, fuso e diferenças entre origens |
-| Login e cookies | Testar primeira parte, bloqueio/partição de terceiros e redirecionamentos |
-| Limpar dados com site aberto | Sessão fecha; cookies e storage não retornam após sucesso |
-| DoH estrito | Testar DNS com e sem servidor disponível; registrar tráfego DNS fora do DoH e exceções |
-| Orbot/SOCKS ativo | IP de saída e DNS conferidos externamente; capturar tráfego no roteador ou ambiente de teste |
-| SOCKS desligado antes e durante navegação | Solicitações devem falhar; confirmar ausência de conexão direta com captura de tráfego |
-| VPN sempre ativa + bloqueio sem VPN | Testar desconexão, reinício e troca Wi-Fi/dados móveis |
-| Android 8–12 e 13+ | Botão/gesto voltar, tela, teclado e troca de orientação |
+| Build e Lint | Testes estáticos, APK, relatório Lint; não confundir build com eficácia |
+| Kuber: mesma aba, recarga | Retorno reconhecido é possível no mesmo contexto; registrar dados brutos |
+| Kuber: nova identidade | Fechar aba, limpar dados, abrir nova sessão; nenhum identificador antigo deve retornar |
+| Kuber: reinício do processo | Repetir sem limpar pelo Android; verificar persistência |
+| Kuber: perfis | Comparar dados brutos de Canvas, emoji, áudio, DOM, worker, tempos e Wake Lock |
+| Dois sites HTTPS controlados | Comparar fingerprints e consistência main/worker; testar cookies, localStorage, sessionStorage, IndexedDB, Cache Storage e window.name com tokens descartáveis |
+| Rede local controlada | Testar fetch e WebSocket de origem pública para listener próprio local/loopback; confirmar ausência de pacotes com captura, inclusive DNS rebinding controlado; não confiar no heurístico do Kuber |
+| Modo Máximo | Cookies e storage rejeitados; verificar Web Audio, service workers e logins quebrados |
+| DNS e proxy | Testar IPv4/IPv6, DNS, troca de rede, SOCKS desligado; capturar tráfego |
+| VPN lockdown | Testar interrupção, reinício e troca de conexão |
+| Android 8–12 e 13+ | UI, orientação, teclado, gesto voltar |
+| Diagnóstico offline | Comparar duas amostras, validar sintaxe e ausência de conexões; origem opaca não serve para validar armazenamento HTTPS |
 
-Não classificar proxy ou modo Máximo como seguro até testar DNS, HTTP, IPv6, conexões de fundo e troca de rede. Não desabilitar testes para obter aprovação.
+Kuber usa cinco backends (localStorage, sessionStorage, IndexedDB, Cache Storage, window.name). Seu teste de portas usa tempos de conexão e não comprova bloqueio ou abertura de portas. A captura comportamental usa performance.now(), eventos de teclado/ponteiro e visibilidade; o HPB reduz a precisão, mas não impede observação dos eventos. Não alterar UA para uma versão falsa, não ocultar o GPC para reduzir a pontuação, não forçar resultados em domínios de teste. Não coletar dados pessoais no CI.
+
+Status: mudanças de configuração e laboratório propostas para teste; validação em dispositivo e rede ainda pendente. Gecko 150 está desatualizado. Não usar para navegação sensível.

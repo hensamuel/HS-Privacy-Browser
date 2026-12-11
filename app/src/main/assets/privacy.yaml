@@ -25,3 +25,17 @@ prefs:
   network.http.speculative-parallel-limit: 0
   browser.urlbar.speculativeConnect.enabled: false
   network.proxy.failover_direct: false
+  # LNA: bloquear acesso web a localhost/LAN no motor, inclusive via DNS.
+  network.lna.enabled: true
+  network.lna.blocking: true
+  network.lna.block_trackers: true
+  dom.screenwakelock.enabled: false
+  dom.webmidi.enabled: false
+  browser.cache.disk.enable: false
+  browser.sessionstore.privacy_level: 2
+  privacy.resistFingerprinting.randomization.enabled: true
+  privacy.resistFingerprinting.randomDataOnCanvasExtract: true
+  privacy.resistFingerprinting.autoDeclineNoUserInputCanvasPrompts: true
+  dom.security.https_only_mode.upgrade_local: true
+  network.http.referer.defaultPolicy: 2
+  network.http.referer.defaultPolicy.pbmode: 2
