@@ -24,8 +24,14 @@ with tempfile.TemporaryDirectory() as d:
     script = Path(d) / 'diagnostic.js'
     script.write_text(re.search(r'<script>(.*?)</script>', html, re.S).group(1))
     subprocess.run(['node', '--check', str(script)], check=True)
-assert "versionName '0.4.0-dev'" in (root / 'app/build.gradle').read_text()
+assert "versionName '0.5.0-dev'" in (root / 'app/build.gradle').read_text()
 print('Configuração e sintaxe do diagnóstico: OK; eficácia requer testes reais.')
 
 subprocess.run(['node', '--check', str(assets / 'blocker/background.js')], check=True)
 subprocess.run(['node', str(root / 'tests/blocker.test.cjs')], check=True)
+
+assert '162.0.20261204170453' in (root / 'app/build.gradle').read_text()
+assert 'jsLockedOrigin.equals(originOf(request.uri))' in main
+assert 'allowJavascript(javascript)' in main
+assert 'newSession();if(origin!=null)navigate(url)' in main
+assert 'hpb_shield' in main and 'hpb_menu' in main

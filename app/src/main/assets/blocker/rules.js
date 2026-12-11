@@ -8,7 +8,17 @@ const FILTER_HOSTS = Object.freeze([
   "outbrain.com", "rubiconproject.com", "pubmatic.com",
   "openx.net", "casalemedia.com", "adsrvr.org", "demdex.net",
   "quantserve.com", "hotjar.com", "hotjar.io", "mouseflow.com",
-  "clarity.ms", "segment.io", "mixpanel.com"
+  "clarity.ms", "segment.io", "mixpanel.com",
+  "amazon-adsystem.com", "adform.net", "adroll.com", "bidswitch.net",
+  "bidgear.com", "lijit.com", "smaato.net", "smartadserver.com",
+  "yieldmo.com", "yieldlab.net", "contextweb.com", "33across.com",
+  "bluekai.com", "exelator.com", "tapad.com", "krxd.net", "rlcdn.com",
+  "mathtag.com", "serving-sys.com", "media.net", "moatads.com",
+  "doubleverify.com", "adsafeprotected.com", "innovid.com",
+  "js-agent.newrelic.com", "nr-data.net", "fullstory.com", "logrocket.io",
+  "heapanalytics.com", "api.amplitude.com", "api2.amplitude.com", "app.adjust.com",
+  "appsflyer.com", "control.kochava.com", "demdex.com", "chartbeat.com",
+  "parsely.com", "statcounter.com", "clicktale.net", "contentsquare.net"
 ]);
 function normalizeHost(h){return h.toLowerCase().replace(/^\[|\]$/g,"").replace(/\.+$/,"")}
 function isLocalHost(raw){
@@ -17,7 +27,7 @@ function isLocalHost(raw){
      h.endsWith(".internal")||h.endsWith(".home.arpa")||h==="home.arpa")return true;
   if(h.includes(":")){
     // URL normaliza IPv6, inclusive representações IPv4 mapeadas.
-    if(h==="::"||h==="::1"||h.startsWith("::ffff:")||/^f[cd]/.test(h)||/^fe[89ab]/.test(h)||/^ff/.test(h))return true;
+    if(h==="::"||h==="::1"||h.startsWith("::ffff:")||/^f[cd]/.test(h)||/^fe[89ab]/.test(h)||/^ff/.test(h)||h.startsWith("64:ff9b:1:"))return true;
     return false;
   }
   if(!h.includes("."))return true;

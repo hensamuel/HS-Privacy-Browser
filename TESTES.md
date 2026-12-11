@@ -1,4 +1,4 @@
-# Validação — 0.4.0-dev
+# Validação — 0.5.0-dev
 
 ## Evidência de partida (0.2.0-dev)
 Mesmo aparelho e rede: HPB 134 sinais / 26,6 bits, Firefox 143 / 26,8, Samsung Internet 160 / 27,0. HPB ocultou GPU, modelo, Android real, IP local e WebRTC; IP de conexão visível em todos. Primeira visita HPB não prova ausência de persistência. A raridade usa probabilidades aproximadas e independência simplificada no código de Kuber; não é medição populacional.
@@ -33,3 +33,10 @@ Máximo, duas sessões: Canvas 97fe3b96 → bdc985a1; emoji 6e6eb0ab → b674c03
 - Alternar JS no cabeçalho: recarregar e confirmar scripts bloqueados na sessão, inclusive após navegação; voltar a ativar para diagnóstico.
 - Testar indicador de VPN ligado/desligado, sem confundir com proteção de tráfego. Confirmar proxy/DNS com captura.
 - Laboratório: testar OfflineAudioContext ausente/renderizado/erro; comparar em duas sessões e origens HTTPS distintas.
+
+## 0.5.0-dev — critérios novos
+- Motor padrão Gecko 162/SDK 37.0; não distribuir fallback 150 no CI. Na 0.4.0-dev, ambos builds e lint passaram; no aparelho os três perfis e JS Off funcionaram. Máximo: cookies false, storage 0, áudio ausente e intervalos de 100 ms. Matemática/DOM estáveis; IP visível. Não inferir bloqueio de LAN do heurístico Kuber.
+- Interface: testar portrait/paisagem, tela estreita, teclado, TalkBack, fonte ampliada, barra de endereço, menu, botão escudo, início e voltar/avançar. Ícones nativos com descrição e alvo 48 dp. Sem rodapé permanente ou botão de benchmark no cabeçalho.
+- JS sessão isolada: testar site próprio com script e links same-origin, navegação para outra origem, redirect e voltar/avançar; confirmar JS permanece desativado e saída explícita cria sessão nova. Testar https com porta não padrão; sem regras persistentes. Testar modo global e reativação. Bloqueio de navegação depende do callback do motor e não é sandbox de rede.
+- Lista ampliada: testar domínio exato/subdomínio, falso sufixo, navegação direta, recursos HTTP/HTTPS e WebSocket em ambiente controlado. Validar bloqueio no aparelho com servidor de teste e captura; não apenas testes Node. Lista curada manualmente, não substitui listas abrangentes.
+- Retestar Kuber com mesma sequência, depois repetir em outra origem HTTPS controlada, separar estabilidade intra-sessão de variação entre sessões. Não confundir mudança de hash com anonimato. Nenhuma validação de execução da 0.5.0-dev realizada ainda.
