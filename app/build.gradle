@@ -1,7 +1,11 @@
 plugins { id 'com.android.application' }
 android {
     namespace 'br.com.hsartist.privacybrowser'
-    compileSdk providers.gradleProperty('hpbCompileSdk').getOrElse('36').toInteger()
+    if (providers.gradleProperty('hpbCompileSdk').getOrElse('36') == '37') {
+        compileSdk { version = release(37) { minorApiLevel = 0 } }
+    } else {
+        compileSdk 36
+    }
     defaultConfig {
         applicationId 'br.com.hsartist.privacybrowser'
         minSdk 26
